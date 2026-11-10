@@ -4,8 +4,9 @@ from pathlib import Path
 # Paths and filenames
 # ---------------------------------------------------------------------------
 
-DEFAULT_SETTINGS_PATH = Path("settings")
-DEFAULT_MODEL_PATH = Path("model")
+DEFAULT_TRAINING_CONFIG_PATH = Path("training")
+DEFAULT_TESTING_CONFIG_PATH = Path("evaluation")
+DEFAULT_MODEL_PATH = Path("models")
 
 TRAINING_SETTINGS_FILE = Path("training_settings.yaml")
 TESTING_SETTINGS_FILE = Path("testing_settings.yaml")
@@ -19,11 +20,16 @@ DEFAULT_TEST_FOLDER = "test"
 # ---------------------------------------------------------------------------
 
 # Route file used in the SUMO config.
-ROUTES_FILE = Path("intersection/episode_routes.rou.xml")
+ROUTES_FILE = Path("simulation/episode_routes.rou.xml")
 
 # Header for the generated routes file: vehicle type and all OD routes.
 ROUTES_FILE_HEADER = """<routes>
-    <vType accel="1.0" decel="4.5" id="standard_car" length="5.0" minGap="2.5" maxSpeed="25" sigma="0.5" />
+    <vType accel="1.0" decel="4.5" id="standard_car" length="5.0" minGap="2.5" maxSpeed="25" sigma="0.5" guiShape="passenger/sedan" />
+    <vType accel="1.0" decel="4.5" id="hatchback" length="4.2" minGap="2.5" maxSpeed="25" sigma="0.5" guiShape="passenger/hatchback" />
+    <vType accel="1.0" decel="4.5" id="wagon" length="4.8" minGap="2.5" maxSpeed="25" sigma="0.5" guiShape="passenger/wagon" />
+    <vType accel="0.9" decel="4.0" id="delivery" length="6.5" width="2.1" minGap="2.5" maxSpeed="22" sigma="0.5" vClass="delivery" guiShape="delivery" />
+    <vType accel="0.8" decel="4.0" id="truck" length="9.0" width="2.4" minGap="2.5" maxSpeed="20" sigma="0.5" vClass="truck" guiShape="truck" />
+    <vType accel="0.8" decel="4.0" id="bus" length="12.0" width="2.5" minGap="2.5" maxSpeed="20" sigma="0.5" vClass="bus" guiShape="bus" color="230,160,20" />
 
     <route id="W_N" edges="W2TL TL2N"/>
     <route id="W_E" edges="W2TL TL2E"/>
@@ -37,6 +43,24 @@ ROUTES_FILE_HEADER = """<routes>
     <route id="S_W" edges="S2TL TL2W"/>
     <route id="S_N" edges="S2TL TL2N"/>
     <route id="S_E" edges="S2TL TL2E"/>"""  # noqa: E501
+
+# Vehicle mix used by the route generator: (vType id, probability). Visual/traffic-realism only;
+# standard_car keeps the original dynamics parameters. Drawn from an independent RNG stream so the
+# departure times / routes of an episode stay identical to the original generator.
+VEHICLE_MIX = (
+    ("standard_car", 0.40),
+    ("hatchback", 0.25),
+    ("wagon", 0.15),
+    ("delivery", 0.05),
+    ("truck", 0.06),
+    ("bus", 0.09),
+)
+
+# Body colours for private vehicles (buses keep the vType colour).
+CAR_COLORS = (
+    "200,30,30", "30,90,200", "235,235,235", "30,30,35", "150,150,155", "20,130,70",
+    "240,200,30", "230,110,20", "110,40,150", "120,80,50", "20,160,190",
+)
 
 # Straight vs turning routes
 STRAIGHT_ROUTES = ("W_E", "E_W", "N_S", "S_N")

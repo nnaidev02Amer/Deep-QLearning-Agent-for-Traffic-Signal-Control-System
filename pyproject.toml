@@ -8,6 +8,7 @@ authors = [{ name = "Andrea Vidali", email = "andreavidali.me@gmail.com" }]
 requires-python = ">=3.13,<3.14"
 
 dependencies = [
+    "flask>=3.1.3",
     "matplotlib>=3.10.7",
     "mypy>=1.18.2",
     "numpy>=2.3.4",

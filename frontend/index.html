@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligent Traffic Control</title>
+<style>
+:root{
+  --bg:#0a1020; --panel:#111a2e; --panel2:#16213a; --border:#223152; --text:#e8edf7; --muted:#92a0bd;
+  --blue:#4f8cff; --teal:#2dd4bf; --amber:#f5b942; --red:#ff5d5d; --green:#3ddc84; --purple:#a78bfa;
+  --radius:14px; --shadow:0 6px 24px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef2f9; --panel:#ffffff; --panel2:#f4f7fc; --border:#d6deed; --text:#14203a; --muted:#5b6985;
+    --shadow:0 4px 18px rgba(30,50,90,.10);
+  }
+}
+:root[data-theme="light"]{
+  --bg:#eef2f9; --panel:#ffffff; --panel2:#f4f7fc; --border:#d6deed; --text:#14203a; --muted:#5b6985;
+  --shadow:0 4px 18px rgba(30,50,90,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:1560px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#4f8cff,#2dd4bf);display:grid;place-items:center;box-shadow:var(--shadow)}
+.logo i{display:block;width:12px;height:26px;border-radius:6px;background:#0a1020;position:relative}
+.logo i:before,.logo i:after{content:"";position:absolute;left:3px;width:6px;height:6px;border-radius:50%}
+.logo i:before{top:3px;background:#ff5d5d}.logo i:after{bottom:3px;background:#3ddc84}
+h1{font-size:20px;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:12.5px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--border);font-size:12.5px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}.dot.bad{background:var(--red)}.dot.warn{background:var(--amber)}
+.dot.run{background:var(--blue);box-shadow:0 0 8px var(--blue);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.icon-btn{cursor:pointer;background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:6px 12px}
+
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0}
+.card h2{font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 small{text-transform:none;letter-spacing:0;font-weight:400}
+
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#3e7d46;aspect-ratio:16/10;min-height:300px;border:1px solid var(--border)}
+#sim{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#sim.drag{cursor:grabbing}
+.hud{position:absolute;left:10px;top:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.hud span{background:rgba(8,14,28,.78);color:#fff;border-radius:8px;padding:5px 10px;font-size:12.5px;backdrop-filter:blur(4px)}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(8,14,28,.78);color:#fff;cursor:pointer;font-size:16px}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;background:rgba(8,14,28,.45);padding:20px;pointer-events:none}
+.empty b{display:block;font-size:17px;margin-bottom:4px}
+
+.controls{display:grid;gap:10px;margin-top:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{cursor:pointer;border:1px solid var(--border);background:var(--panel2);padding:9px 16px;border-radius:10px;font-weight:600;display:inline-flex;gap:7px;align-items:center}
+.btn:hover:not(:disabled){border-color:var(--blue)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{background:rgba(255,93,93,.12);border-color:rgba(255,93,93,.5);color:var(--red)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label.f{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+label.f select,label.f input[type=number]{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:8px 10px;color:var(--text);width:100%}
+label.f input[type=range]{width:100%;accent-color:var(--blue)}
+.check{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.note{font-size:12px;color:var(--muted)}
+.banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1px solid var(--red);background:rgba(255,93,93,.12);color:var(--red)}
+.banner.show{display:block}
+
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:24px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:11.5px;color:var(--muted)}
+.right{display:grid;gap:14px;align-content:start}
+
+.signals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.arm{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:10px}
+.arm .n{display:flex;justify-content:space-between;font-weight:600;margin-bottom:8px}
+.heads{display:flex;gap:12px}
+.head{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.housing{background:#05080f;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:4px;border:1px solid #243050}
+.lamp{width:15px;height:15px;border-radius:50%;background:#2a2f3d}
+.lamp.r.on{background:#ff3b3b;box-shadow:0 0 10px #ff3b3b}.lamp.y.on{background:#ffc400;box-shadow:0 0 10px #ffc400}.lamp.g.on{background:#2bdc78;box-shadow:0 0 10px #2bdc78}
+.state{font-size:11px;font-weight:700;letter-spacing:.5px}
+.qbar{height:6px;border-radius:4px;background:var(--border);margin-top:8px;overflow:hidden}.qbar i{display:block;height:100%;background:var(--blue);width:0;transition:width .25s}
+.phasebar{margin-top:10px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px}
+.phasebar b{color:var(--teal)}
+
+.qrow{display:grid;grid-template-columns:130px 1fr 56px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.qrow .bar{height:12px;background:var(--border);border-radius:6px;position:relative;overflow:hidden}
+.qrow .bar i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--blue)}
+.qrow.best .bar i{background:var(--green)}.qrow.best span:first-child{font-weight:700}
+.qrow .val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mix{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:4px 10px;font-size:12px}
+.chip b{font-variant-numeric:tabular-nums}
+
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-top:14px}
+.chart{position:relative;height:210px}
+.chart canvas{width:100%;height:100%;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:rgba(8,14,28,.92);color:#fff;border-radius:8px;padding:6px 9px;font-size:12px;display:none;white-space:nowrap;z-index:3}
+.tabs{display:flex;gap:6px}
+.tab{cursor:pointer;border:1px solid var(--border);background:var(--panel2);border-radius:8px;padding:3px 10px;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px}
+.scroll{overflow:auto}
+footer{color:var(--muted);font-size:12px;text-align:center;margin:18px 0 6px}
+
+@media (max-width:1080px){.grid{grid-template-columns:1fr}}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:20px}.qrow{grid-template-columns:95px 1fr 48px}.wrap{padding:10px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><i></i></div>
+      <div><h1>Intelligent Traffic Signal Control</h1><div class="sub">Deep Q-Learning agent &middot; live SUMO simulation</div></div>
+    </div>
+    <div class="pills">
+      <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">Connecting…</span></span>
+      <span class="pill"><span class="dot" id="runDot"></span><span id="runTxt">Idle</span></span>
+      <span class="pill" id="ctrlPill">Controller: –</span>
+      <button class="icon-btn" id="themeBtn" title="Toggle light/dark">Theme</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Live intersection <small id="clock">t = 00:00</small></h2>
+      <div class="stage" id="stage">
+        <canvas id="sim"></canvas>
+        <div class="hud"><span id="hudPhase">Phase: –</span><span id="hudVeh">0 vehicles</span></div>
+        <div class="zoom"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">&minus;</button><button id="zfit" title="Reset view">&#8962;</button></div>
+        <div class="empty" id="empty"><div><b>No simulation running</b>Choose a controller and press Start. Vehicles shown are the real SUMO vehicles.</div></div>
+      </div>
+
+      <div class="controls">
+        <div class="btns">
+          <button class="btn primary" id="bStart">&#9654; Start</button>
+          <button class="btn" id="bPause" disabled>&#10074;&#10074; Pause</button>
+          <button class="btn" id="bResume" disabled>&#9654; Resume</button>
+          <button class="btn danger" id="bStop" disabled>&#9632; Stop</button>
+          <button class="btn" id="bReset">&#8635; Reset</button>
+        </div>
+        <div class="form">
+          <label class="f">Controller
+            <select id="fController">
+              <option value="ai">Deep Q-Learning (trained)</option>
+              <option value="fixed">Fixed-cycle baseline (comparison)</option>
+            </select></label>
+          <label class="f">Trained model <select id="fModel"></select></label>
+          <label class="f">Episode length (s) <input type="number" id="fSteps" min="60" max="5400" step="60" value="600"></label>
+          <label class="f">Vehicles generated <input type="number" id="fCars" min="10" max="1500" step="10" value="100"></label>
+          <label class="f">Random seed <input type="number" id="fSeed" min="0" value="10000"></label>
+          <label class="f"><span>Speed: <b id="speedTxt">10</b> steps/s</span><input type="range" id="fSpeed" min="1" max="60" value="10"></label>
+        </div>
+        <div class="btns" style="align-items:center">
+          <label class="check"><input type="checkbox" id="fMax"> Run as fast as possible</label>
+          <label class="check"><input type="checkbox" id="fGui"> Also open native SUMO-GUI window</label>
+          <span class="note">Speed can be changed while running. Scroll / drag the view to zoom and pan.</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="right">
+      <section class="card">
+        <h2>Key metrics <small id="kpiNote">live from SUMO</small></h2>
+        <div class="kpis">
+          <div class="kpi"><div class="l">Vehicles in network</div><div class="v" id="kVeh">0</div><div class="s" id="kDep">0 departed</div></div>
+          <div class="kpi"><div class="l">Queue length</div><div class="v" id="kQ">0</div><div class="s" id="kQmax">max 0 &middot; avg 0</div></div>
+          <div class="kpi"><div class="l">Waiting time</div><div class="v" id="kW">0</div><div class="s">seconds, vehicles on approaches</div></div>
+          <div class="kpi"><div class="l">Throughput</div><div class="v" id="kT">0</div><div class="s" id="kTm">0 / last minute</div></div>
+          <div class="kpi"><div class="l">Mean speed</div><div class="v" id="kS">0</div><div class="s" id="kSa">km/h &middot; avg 0</div></div>
+          <div class="kpi"><div class="l">Cumulative reward</div><div class="v" id="kR">0</div><div class="s">&Sigma; (&Delta; waiting time)</div></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Traffic signals <small id="sigStr">–</small></h2>
+        <div class="signals" id="signals"></div>
+        <div class="phasebar"><span>Active phase: <b id="phName">–</b></span><span id="phAct" class="note"></span></div>
+      </section>
+
+      <section class="card">
+        <h2>DQN decision <small id="qNote">Q-values for the current state</small></h2>
+        <div id="qRows"></div>
+        <div class="note" id="qMsg" style="margin-top:6px">Waiting for the first decision…</div>
+        <div style="margin-top:10px"><div class="note" style="margin-bottom:6px">Vehicle mix in network</div><div class="mix" id="mix"></div></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="charts">
+    <section class="card"><h2>Queue length <small>halting vehicles</small></h2><div class="legend" id="lgQ"></div><div class="chart"><canvas id="cQ"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>Waiting time <small>s, on approaches</small></h2><div class="legend" id="lgW"></div><div class="chart"><canvas id="cW"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>Throughput <small>completed trips</small></h2><div class="legend" id="lgT"></div><div class="chart"><canvas id="cT"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>Reward per decision <small>higher is better</small></h2><div class="legend" id="lgR"></div><div class="chart"><canvas id="cR"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>Mean speed <small>km/h</small></h2><div class="legend" id="lgS"></div><div class="chart"><canvas id="cS"></canvas><div class="tip"></div></div></section>
+    <section class="card">
+      <h2>DQN training history
+        <span class="tabs" id="trTabs"><button class="tab on" data-k="reward">Reward</button><button class="tab" data-k="delay">Delay</button><button class="tab" data-k="queue">Queue</button></span>
+      </h2>
+      <div class="legend" id="lgTr"></div><div class="chart"><canvas id="cTr"></canvas><div class="tip"></div></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:14px">
+    <h2>Run comparison <small>each finished or stopped run is recorded</small></h2>
+    <div class="scroll"><table id="runs"><thead><tr>
+      <th>#</th><th>Controller</th><th>Steps</th><th>Cars</th><th>Seed</th><th>Avg queue</th><th>Max queue</th><th>Cum. wait</th><th>Throughput</th><th>Avg km/h</th><th>Reward</th>
+    </tr></thead><tbody><tr><td colspan="11" class="note">No runs yet.</td></tr></tbody></table></div>
+    <div class="note" style="margin-top:8px">The fixed-cycle option is only a reference to compare against; the default controller is the trained DQN agent.</div>
+  </section>
+  <footer>All values come from the running SUMO simulation via TraCI &middot; backend: Flask (SSE)</footer>
+</div>
+
+<script>
+"use strict";
+const API = location.protocol === "file:" ? "http://127.0.0.1:5000" : "";
+const $ = id => document.getElementById(id);
+const ACTIONS = ["NS Straight/Right", "NS Left", "EW Straight/Right", "EW Left"];
+const APPROACH = [["N","North",0],["E","East",5],["S","South",10],["W","West",15]];
+const EDGE_OF = {N:"N2TL", E:"E2TL", S:"S2TL", W:"W2TL"};
+const APP_COLOR = {N:"#4f8cff", E:"#f5b942", S:"#2dd4bf", W:"#a78bfa"};
+const TYPE_LABEL = {standard_car:"Sedan",hatchback:"Hatchback",wagon:"Wagon",delivery:"Delivery",truck:"Truck",bus:"Bus"};
+
+/* ------------------------------------------------------------------ state */
+const S = { net:null, snap:null, prev:null, prevAt:0, curAt:0, interval:300, status:"idle", cfg:null,
+            series:[], decisions:[], runs:[], view:{cx:0, cy:0, scale:0}, userView:false, models:[] };
+
+/* ------------------------------------------------------------------ theme */
+const themeBtn = $("themeBtn");
+themeBtn.onclick = () => {
+  const cur = document.documentElement.dataset.theme ||
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const next = cur === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch(e) {}
+  drawCharts();
+};
+try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch(e) {}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ------------------------------------------------------------------ charts */
+class Chart {
+  constructor(canvasId, legendId, defs, opts = {}) {
+    this.cv = $(canvasId); this.ctx = this.cv.getContext("2d"); this.defs = defs; this.opts = opts;
+    this.xs = []; this.data = defs.map(() => []); this.hover = null;
+    this.tip = this.cv.parentElement.querySelector(".tip");
+    if (legendId) $(legendId).innerHTML = defs.map(d => `<span><i style="background:${d.color}"></i>${d.label}</span>`).join("");
+    new ResizeObserver(() => this.draw()).observe(this.cv.parentElement);
+    this.cv.addEventListener("mousemove", e => { const r = this.cv.getBoundingClientRect(); this.hover = e.clientX - r.left; this.draw(); });
+    this.cv.addEventListener("mouseleave", () => { this.hover = null; this.tip.style.display = "none"; this.draw(); });
+  }
+  set(xs, cols) { this.xs = xs; this.data = cols; this.draw(); }
+  draw() {
+    const cv = this.cv, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    cv.width = W * dpr; cv.height = H * dpr;
+    const c = this.ctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const L = 44, R = 10, T = 8, B = 22, pw = W - L - R, ph = H - T - B;
+    const muted = css("--muted"), grid = css("--border");
+    const n = this.xs.length;
+    let ymin = Infinity, ymax = -Infinity;
+    this.data.forEach(col => col.forEach(v => { if (v < ymin) ymin = v; if (v > ymax) ymax = v; }));
+    if (!isFinite(ymin)) { ymin = 0; ymax = 1; }
+    if (this.opts.zero !== false && ymin > 0) ymin = 0;
+    if (ymax === ymin) ymax = ymin + 1;
+    const pad = (ymax - ymin) * 0.08; ymax += pad; if (ymin < 0) ymin -= pad;
+    const x0 = n ? this.xs[0] : 0, x1 = n ? Math.max(this.xs[n - 1], x0 + 1) : 1;
+    const fx = x => L + (x - x0) / (x1 - x0) * pw, fy = y => T + (1 - (y - ymin) / (ymax - ymin)) * ph;
+    c.font = "11px system-ui,sans-serif"; c.fillStyle = muted; c.strokeStyle = grid; c.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const v = ymin + (ymax - ymin) * i / 4, y = fy(v);
+      c.beginPath(); c.moveTo(L, y); c.lineTo(W - R, y); c.stroke();
+      c.textAlign = "right"; c.fillText(fmt(v), L - 6, y + 4);
+    }
+    c.textAlign = "center";
+    for (let i = 0; i <= 4; i++) { const v = x0 + (x1 - x0) * i / 4; c.fillText(Math.round(v), fx(v), H - 6); }
+    if (this.opts.xlabel) { c.textAlign = "right"; c.fillText(this.opts.xlabel, W - R, T + 10); }
+    if (!n) { c.textAlign = "center"; c.fillStyle = muted; c.fillText("No data yet", L + pw / 2, T + ph / 2); return; }
+    const step = Math.max(1, Math.floor(n / (pw * 1.5)));
+    this.defs.forEach((d, k) => {
+      const col = this.data[k]; if (!col) return;
+      c.strokeStyle = d.color; c.lineWidth = d.w || 2; c.lineJoin = "round"; c.beginPath();
+      for (let i = 0; i < n; i += step) { const x = fx(this.xs[i]), y = fy(col[i]); i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.stroke();
+      if (d.fill) { c.lineTo(fx(this.xs[n - 1]), fy(Math.max(ymin, 0))); c.lineTo(fx(this.xs[0]), fy(Math.max(ymin, 0))); c.closePath(); c.globalAlpha = .12; c.fillStyle = d.color; c.fill(); c.globalAlpha = 1; }
+    });
+    if (this.hover != null && this.hover >= L && this.hover <= W - R) {
+      const xv = x0 + (this.hover - L) / pw * (x1 - x0);
+      let bi = 0, bd = Infinity; for (let i = 0; i < n; i++) { const dd = Math.abs(this.xs[i] - xv); if (dd < bd) { bd = dd; bi = i; } }
+      const px = fx(this.xs[bi]);
+      c.strokeStyle = muted; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(px, T); c.lineTo(px, T + ph); c.stroke(); c.setLineDash([]);
+      this.defs.forEach((d, k) => { if (!this.data[k]) return; c.fillStyle = d.color; c.beginPath(); c.arc(px, fy(this.data[k][bi]), 3.5, 0, 7); c.fill(); });
+      this.tip.innerHTML = `<b>${this.opts.xname || "t"} ${this.xs[bi]}</b><br>` + this.defs.map((d, k) => this.data[k] ? `<span style="color:${d.color}">●</span> ${d.label}: ${fmt(this.data[k][bi])}` : "").join("<br>");
+      this.tip.style.display = "block";
+      this.tip.style.left = Math.min(px + 10, W - 150) + "px"; this.tip.style.top = "6px";
+    }
+  }
+}
+function fmt(v) { const a = Math.abs(v); return a >= 1000 ? (v / 1000).toFixed(1) + "k" : a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : (+v.toFixed(2)).toString(); }
+
+const chQ = new Chart("cQ", "lgQ", [
+  {label:"Total", color:"#e8edf7", w:2.5}, ...APPROACH.map(a => ({label:a[1], color:APP_COLOR[a[0]], w:1.5}))], {xlabel:"s", xname:"t"});
+const chW = new Chart("cW", "lgW", [{label:"Waiting time", color:"#f5b942", fill:true}], {xlabel:"s"});
+const chT = new Chart("cT", "lgT", [{label:"Completed trips", color:"#3ddc84", fill:true}, {label:"Vehicles in network", color:"#4f8cff"}], {xlabel:"s"});
+const chR = new Chart("cR", "lgR", [{label:"Reward / decision", color:"#a78bfa"}, {label:"Cumulative ÷ 10", color:"#2dd4bf"}], {zero:false, xlabel:"s"});
+const chS = new Chart("cS", "lgS", [{label:"Mean speed", color:"#2dd4bf", fill:true}], {xlabel:"s"});
+const chTr = new Chart("cTr", "lgTr", [{label:"per training episode", color:"#4f8cff", fill:true}], {zero:false, xlabel:"episode", xname:"episode"});
+let trData = null, trKey = "reward";
+function drawCharts() { [chQ, chW, chT, chR, chS, chTr].forEach(c => c.draw()); }
+
+function refreshCharts() {
+  const s = S.series, xs = s.map(p => p.t);
+  chQ.set(xs, [s.map(p => p.queue), ...APPROACH.map(a => s.map(p => p.q[EDGE_OF[a[0]]]))]);
+  chW.set(xs, [s.map(p => p.wait)]);
+  chT.set(xs, [s.map(p => p.throughput), s.map(p => p.vehicles)]);
+  chS.set(xs, [s.map(p => +(p.speed * 3.6).toFixed(1))]);
+  const d = S.decisions; let cum = 0;
+  chR.set(d.map(x => x.t), [d.map(x => x.reward), d.map(x => (cum += x.reward) / 10)]);
+}
+$("trTabs").onclick = e => { const k = e.target.dataset.k; if (!k) return; trKey = k;
+  document.querySelectorAll("#trTabs .tab").forEach(b => b.classList.toggle("on", b.dataset.k === k)); showTraining(); };
+function showTraining() {
+  const arr = trData ? trData[trKey] : [];
+  chTr.set(arr.map((_, i) => i + 1), [arr]);
+}
+async function loadTraining(model) {
+  try { const r = await fetch(`${API}/api/training/${model}`); trData = await r.json(); } catch (e) { trData = null; }
+  showTraining();
+}
+
+/* ------------------------------------------------------------------ canvas renderer */
+const cv = $("sim"), ctx = cv.getContext("2d");
+function fit() {
+  const st = $("stage"), dpr = window.devicePixelRatio || 1;
+  cv.width = st.clientWidth * dpr; cv.height = st.clientHeight * dpr;
+  if (!S.userView) S.view.scale = Math.min(st.clientWidth, st.clientHeight * 1.0) / 110;
+}
+new ResizeObserver(fit).observe($("stage")); fit();
+const scaleNow = () => S.view.scale;
+function w2s(x, y) { const dpr = devicePixelRatio || 1, v = S.view; return [cv.width / 2 + (x - v.cx) * v.scale * dpr, cv.height / 2 - (y - v.cy) * v.scale * dpr]; }
+
+function poly(pts, fill) { ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = w2s(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+function rectW(cx, cy, hx, hy, fill) { poly([[cx - hx, cy - hy], [cx + hx, cy - hy], [cx + hx, cy + hy], [cx - hx, cy + hy]], fill); }
+function lineW(a, b, color, widthM, dash) {
+  const dpr = devicePixelRatio || 1; ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, widthM * S.view.scale * dpr);
+  ctx.setLineDash(dash ? dash.map(d => d * S.view.scale * dpr) : []); ctx.beginPath();
+  const p = w2s(a[0], a[1]), q = w2s(b[0], b[1]); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]);
+}
+// deterministic scenery (same idea as the SUMO view: blocks, parks, trees)
+const scenery = (() => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const blocks = [], trees = [], cols = ["#a85a50","#60789a","#8c8c96","#b4a06e","#6e826e","#96708c"];
+  for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    let x = 22; while (x < 200) { const w = 18 + rnd() * 14; let y = 22; while (y < 200) { const h = 18 + rnd() * 14;
+      if (rnd() < .78) blocks.push({sx, sy, x, y, w, h, c: cols[Math.floor(rnd() * cols.length)]});
+      else for (let i = 0; i < 5; i++) trees.push({x: sx * (x + rnd() * w), y: sy * (y + rnd() * h), r: 2 + rnd() * 2.5});
+      y += h + 6 + rnd() * 6; } x += w + 6 + rnd() * 6; }
+  }
+  return {blocks, trees};
+})();
+
+function laneSignal(lane, sig) { // colour of the stop bar for an incoming lane from the real signal string
+  const links = S.net.lane_links[lane.id] || []; let best = "r";
+  for (const i of links) { const ch = sig[i]; if ("Gg".includes(ch)) return "g"; if ("Yy".includes(ch)) best = "y"; }
+  return best;
+}
+const SIGCOL = {r:"#ff3b3b", y:"#ffc400", g:"#2bdc78"};
+
+function drawStatic(sig) {
+  const net = S.net; if (!net) return;
+  rectW(0, 0, 2000, 2000, "#467f4b");
+  for (const b of scenery.blocks) {
+    const X = b.sx * (b.x + b.w / 2), Y = b.sy * (b.y + b.h / 2);
+    rectW(X + 1.5 * b.sx, Y - 1.5 * b.sy, b.w / 2, b.h / 2, "rgba(20,30,20,.30)");
+    rectW(X, Y, b.w / 2, b.h / 2, "#d2cdc0"); rectW(X, Y, b.w / 2 - 1.2, b.h / 2 - 1.2, b.c);
+  }
+  for (const t of scenery.trees) { const [x, y] = w2s(t.x, t.y); ctx.fillStyle = "#2a6b36"; ctx.beginPath(); ctx.arc(x, y, t.r * S.view.scale * devicePixelRatio, 0, 7); ctx.fill(); }
+  // sidewalks
+  for (const s of [1, -1]) { rectW(0, s * 14.55, 400, 1.75, "#b3b3ab"); rectW(s * 14.55, 0, 1.75, 400, "#b3b3ab"); }
+  rectW(0, 0, 16.3, 16.3, "#b3b3ab");
+  // asphalt
+  for (const l of net.lanes) { const a = l.shape[0], b = l.shape[l.shape.length - 1];
+    const horiz = Math.abs(a[1] - b[1]) < 1e-6, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+    horiz ? rectW(cx, cy, Math.abs(a[0] - b[0]) / 2, 1.6, "#3a3d43") : rectW(cx, cy, 1.6, Math.abs(a[1] - b[1]) / 2, "#3a3d43"); }
+  poly(net.junction, "#3a3d43");
+  // markings
+  const E = 400;
+  for (const s of [1, -1]) { // yellow centre lines + edge lines
+    lineW([-E, 0.22 * s], [-16.8, 0.22 * s], "#eebe28", .15); lineW([16.8, 0.22 * s], [E, 0.22 * s], "#eebe28", .15);
+    lineW([0.22 * s, -E], [0.22 * s, -16.8], "#eebe28", .15); lineW([0.22 * s, 16.8], [0.22 * s, E], "#eebe28", .15);
+    lineW([-E, 12.6 * s], [-16.8, 12.6 * s], "#f5f5f5", .15); lineW([16.8, 12.6 * s], [E, 12.6 * s], "#f5f5f5", .15);
+    lineW([12.6 * s, -E], [12.6 * s, -16.8], "#f5f5f5", .15); lineW([12.6 * s, 16.8], [12.6 * s, E], "#f5f5f5", .15);
+  }
+  for (const y of [-9.6, -6.4, -3.2, 3.2, 6.4, 9.6]) { lineW([-E, y], [-16.8, y], "#f5f5f5", .13, [3, 6]); lineW([16.8, y], [E, y], "#f5f5f5", .13, [3, 6]);
+    lineW([y, -E], [y, -16.8], "#f5f5f5", .13, [3, 6]); lineW([y, 16.8], [y, E], "#f5f5f5", .13, [3, 6]); }
+  // zebra crossings
+  for (let t = -11.9; t < 12.4; t += 1.8) for (const k of [-1, 1]) {
+    rectW(k * 14.4, t + .45, 1.6, .45, "#f5f5f5"); rectW(t + .45, k * 14.4, .45, 1.6, "#f5f5f5"); }
+  // stop lines tinted with the *actual* signal state of each incoming lane
+  for (const l of net.lanes) { if (!l.edge.endsWith("2TL")) continue;
+    const end = l.shape[l.shape.length - 1], a = l.shape[0]; const dx = Math.sign(end[0] - a[0]), dy = Math.sign(end[1] - a[1]);
+    const col = sig ? SIGCOL[laneSignal(l, sig)] : "#f5f5f5";
+    if (dx) rectW(end[0] + (dx > 0 ? 0.35 : -0.35) * -1, end[1], .35, 1.55, col); else rectW(end[0], end[1] + (dy > 0 ? 0.35 : -0.35) * -1, 1.55, .35, col); }
+  // signal heads at each approach
+  if (sig) for (const [arm,, base] of APPROACH) { // arm position (right side of the incoming road)
+    const pos = {N:[-14.2, 19], E:[19, 14.2], S:[14.2, -19], W:[-19, -14.2]}[arm];
+    rectW(pos[0], pos[1], 1.1, 1.1, "#0b0e16");
+    const st = sig[base + 1], col = "Gg".includes(st) ? SIGCOL.g : "Yy".includes(st) ? SIGCOL.y : SIGCOL.r;
+    const [x, y] = w2s(pos[0], pos[1]); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, .75 * S.view.scale * devicePixelRatio, 0, 7); ctx.fill();
+  }
+  // street lights (warm glow)
+  for (const k of [60, -60]) for (const s of [1, -1]) {
+    for (const [x, y] of [[k, s * 17], [s * 17, k]]) { const [px, py] = w2s(x, y); const g = ctx.createRadialGradient(px, py, 0, px, py, 9 * S.view.scale * devicePixelRatio);
+      g.addColorStop(0, "rgba(255,230,150,.55)"); g.addColorStop(1, "rgba(255,230,150,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 9 * S.view.scale * devicePixelRatio, 0, 7); ctx.fill();
+      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(px, py, .5 * S.view.scale * devicePixelRatio, 0, 7); ctx.fill(); }
+  }
+}
+
+function drawVehicle(v, x, y, a) {
+  const dpr = devicePixelRatio || 1, sc = S.view.scale * dpr, [px, py] = w2s(x, y), L = v.length * sc, W = v.width * sc;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(a * Math.PI / 180);
+  const col = `rgb(${v.color[0]},${v.color[1]},${v.color[2]})`, r = Math.min(W, L) * .28;
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.roundRect(-W / 2 + 1.5, 1.5, W, L, r); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-W / 2, 0, W, L, r); ctx.fill();
+  ctx.lineWidth = Math.max(1, sc * .08); ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
+  const big = v.type === "bus" || v.type === "truck" || v.type === "delivery";
+  ctx.fillStyle = "rgba(20,30,45,.85)";
+  if (big) { ctx.fillRect(-W * .38, L * .03, W * .76, L * .12); if (v.type === "bus") { for (let i = 1; i < 4; i++) ctx.fillRect(-W * .38, L * (.18 + i * .18), W * .76, L * .1); } else { ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(-W * .4, L * .25, W * .8, L * .7); } }
+  else { ctx.beginPath(); ctx.roundRect(-W * .38, L * .16, W * .76, L * .2, 2); ctx.fill(); ctx.beginPath(); ctx.roundRect(-W * .36, L * .68, W * .72, L * .12, 2); ctx.fill(); }
+  // headlights front, brake lights when (nearly) stopped
+  ctx.fillStyle = "#fff6c8"; ctx.fillRect(-W * .4, 0, W * .22, L * .04); ctx.fillRect(W * .18, 0, W * .22, L * .04);
+  ctx.fillStyle = v.v < 0.3 ? "#ff2a2a" : "#7a1c1c"; ctx.fillRect(-W * .42, L * .95, W * .24, L * .05); ctx.fillRect(W * .18, L * .95, W * .24, L * .05);
+  ctx.restore();
+}
+
+function angDiff(a, b) { let d = ((b - a + 540) % 360) - 180; return d; }
+function frame(now) {
+  requestAnimationFrame(frame);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!S.net) return;
+  const snap = S.snap;
+  drawStatic(snap ? snap.signal : null);
+  if (!snap) return;
+  const t = Math.min(1, (now - S.curAt) / Math.max(60, S.interval));
+  const prevById = {}; if (S.prev) for (const v of S.prev.vehicles) prevById[v.id] = v;
+  for (const v of snap.vehicles) {
+    const p = prevById[v.id]; let x = v.x, y = v.y, a = v.a;
+    if (p && S.status === "running") { x = p.x + (v.x - p.x) * t; y = p.y + (v.y - p.y) * t; a = p.a + angDiff(p.a, v.a) * t; }
+    drawVehicle(v, x, y, a);
+  }
+}
+requestAnimationFrame(frame);
+
+// zoom / pan
+cv.addEventListener("wheel", e => { e.preventDefault(); S.userView = true; S.view.scale = Math.max(1.2, Math.min(40, S.view.scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }, {passive: false});
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY}; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", e => { if (!drag) return; S.userView = true; S.view.cx -= (e.clientX - drag.x) / S.view.scale; S.view.cy += (e.clientY - drag.y) / S.view.scale; drag = {x: e.clientX, y: e.clientY}; });
+cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
+$("zin").onclick = () => { S.userView = true; S.view.scale = Math.min(40, S.view.scale * 1.25); };
+$("zout").onclick = () => { S.userView = true; S.view.scale = Math.max(1.2, S.view.scale / 1.25); };
+$("zfit").onclick = () => { S.userView = false; S.view.cx = S.view.cy = 0; fit(); };
+
+/* ------------------------------------------------------------------ panels */
+function buildSignalPanel() {
+  $("signals").innerHTML = APPROACH.map(([k, name]) => `
+    <div class="arm" id="arm${k}"><div class="n"><span>${name}</span><span class="note" id="aq${k}">0 queued</span></div>
+      <div class="heads">
+        ${["through","left"].map(h => `<div class="head"><div class="housing" id="h${k}${h}"><i class="lamp r"></i><i class="lamp y"></i><i class="lamp g"></i></div><span>${h === "through" ? "Straight/right" : "Left"}</span><span class="state" id="s${k}${h}">–</span></div>`).join("")}
+      </div><div class="qbar"><i id="qb${k}"></i></div></div>`).join("");
+}
+buildSignalPanel();
+function setHead(id, ch) {
+  const on = "Gg".includes(ch) ? "g" : "Yy".includes(ch) ? "y" : "r";
+  document.querySelectorAll(`#${id} .lamp`).forEach(l => l.classList.toggle("on", l.classList.contains(on)));
+  return on;
+}
+const STATE_TXT = {r:["STOP","#ff5d5d"], y:["CLEAR","#f5b942"], g:["GO","#3ddc84"]};
+function updatePanels(snap) {
+  const sig = snap.signal; $("sigStr").textContent = sig;
+  for (const [k,, base] of APPROACH) {
+    for (const [h, idx] of [["through", base + 1], ["left", base + 4]]) {
+      const on = setHead(`h${k}${h}`, sig[idx]); const el = $(`s${k}${h}`); el.textContent = STATE_TXT[on][0]; el.style.color = STATE_TXT[on][1];
+    }
+    const q = snap.queue_by_edge[EDGE_OF[k]] || 0; $(`aq${k}`).textContent = q + " queued";
+    $(`qb${k}`).style.width = Math.min(100, q / 20 * 100) + "%";
+  }
+  $("phName").textContent = snap.phase_name;
+  const kp = snap.kpi;
+  $("hudPhase").textContent = "Phase: " + snap.phase_name; $("hudVeh").textContent = kp.vehicles + " vehicles";
+  $("kVeh").textContent = kp.vehicles; $("kDep").textContent = kp.departed + " departed";
+  $("kQ").textContent = kp.queue; $("kQmax").textContent = `max ${kp.max_queue} · avg ${kp.avg_queue}`;
+  $("kW").textContent = Math.round(kp.waiting_time); $("kT").textContent = kp.throughput; $("kTm").textContent = kp.throughput_per_min + " / last minute";
+  $("kS").textContent = kp.mean_speed_kmh; $("kSa").textContent = `km/h · avg ${kp.avg_speed_kmh}`; $("kR").textContent = Math.round(kp.cum_reward);
+  const m = Math.floor(snap.step / 60), s = snap.step % 60; $("clock").textContent = `t = ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}  (${snap.step}/${snap.max_steps})`;
+  $("mix").innerHTML = Object.entries(snap.by_type).sort().map(([t, n]) => `<span class="chip">${TYPE_LABEL[t] || t} <b>${n}</b></span>`).join("") || '<span class="note">–</span>';
+  // DQN
+  const q = snap.q_values;
+  if (q) {
+    const mn = Math.min(...q, 0), mx = Math.max(...q, 0), span = (mx - mn) || 1, best = q.indexOf(Math.max(...q));
+    $("qRows").innerHTML = q.map((v, i) => { const l = (Math.min(v, 0) - mn) / span * 100, w = Math.abs(v) / span * 100;
+      return `<div class="qrow ${i === best ? "best" : ""}"><span>${ACTIONS[i]}</span><div class="bar"><i style="left:${l}%;width:${Math.max(2, w)}%"></i></div><span class="val">${v.toFixed(1)}</span></div>`; }).join("");
+    $("qMsg").textContent = `Greedy action: ${ACTIONS[best]}${snap.action === best ? "" : ""} — chosen: ${snap.action_name}`;
+    $("phAct").textContent = "DQN selected: " + snap.action_name;
+  } else if (snap.action != null) {
+    $("qRows").innerHTML = ""; $("qMsg").textContent = `Fixed-cycle baseline action: ${snap.action_name} (no Q-values)`; $("phAct").textContent = "Baseline: " + snap.action_name;
+  }
+}
+
+function renderRuns() {
+  const tb = document.querySelector("#runs tbody");
+  if (!S.runs.length) { tb.innerHTML = '<tr><td colspan="11" class="note">No runs yet.</td></tr>'; return; }
+  const aq = S.runs.map(r => r.avg_queue), best = Math.min(...aq);
+  tb.innerHTML = S.runs.map((r, i) => `<tr><td>${i + 1}</td><td>${r.controller === "ai" ? "DQN · " + r.model : "Fixed-cycle baseline"}${r.status === "stopped" ? " (stopped)" : ""}</td>
+    <td>${r.steps}</td><td>${r.n_cars}</td><td>${r.seed}</td><td ${r.avg_queue === best ? 'style="color:var(--green);font-weight:700"' : ""}>${r.avg_queue}</td>
+    <td>${r.max_queue}</td><td>${r.cumulative_wait}</td><td>${r.throughput}</td><td>${r.avg_speed_kmh}</td><td>${r.cum_reward}</td></tr>`).join("");
+}
+
+/* ------------------------------------------------------------------ status / controls */
+const RUNTXT = {idle:"Idle", starting:"Starting…", running:"Running", paused:"Paused", completed:"Completed", stopped:"Stopped", error:"Error"};
+function applyStatus(status, error) {
+  S.status = status;
+  $("runTxt").textContent = RUNTXT[status] || status;
+  $("runDot").className = "dot " + (status === "running" || status === "starting" ? "run" : status === "paused" ? "warn" : status === "error" ? "bad" : status === "completed" ? "ok" : "");
+  const active = status === "running" || status === "starting" || status === "paused";
+  $("bStart").disabled = active; $("bPause").disabled = status !== "running"; $("bResume").disabled = status !== "paused"; $("bStop").disabled = !active;
+  $("bReset").disabled = status === "starting";
+  ["fController", "fModel", "fSteps", "fCars", "fSeed", "fGui"].forEach(id => $(id).disabled = active);
+  $("empty").style.display = S.snap ? "none" : "grid";
+  const b = $("banner"); b.classList.toggle("show", !!error); b.textContent = error ? "Simulation error: " + error : "";
+}
+function applyCfg(cfg) {
+  if (!cfg) return; S.cfg = cfg;
+  $("ctrlPill").textContent = "Controller: " + (cfg.controller === "ai" ? "Deep Q-Learning" + (cfg.model ? " (" + cfg.model + ")" : "") : "Fixed-cycle baseline");
+}
+async function post(path, body) {
+  try { const r = await fetch(API + path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})}); const j = await r.json().catch(() => ({})); if (!r.ok) { applyStatus(S.status, j.message || "request failed"); } return j; }
+  catch (e) { applyStatus(S.status, "Backend not reachable. Start it with: python -m backend.server"); }
+}
+$("bStart").onclick = () => post("/api/start", {
+  controller: $("fController").value, model: $("fModel").value, max_steps: +$("fSteps").value, n_cars: +$("fCars").value,
+  seed: +$("fSeed").value, speed: $("fMax").checked ? 0 : +$("fSpeed").value, sumo_gui: $("fGui").checked });
+$("bPause").onclick = () => post("/api/pause"); $("bResume").onclick = () => post("/api/resume"); $("bStop").onclick = () => post("/api/stop");
+$("bReset").onclick = async () => { await post("/api/reset"); S.snap = S.prev = null; S.series = []; S.decisions = []; refreshCharts(); applyStatus("idle"); $("clock").textContent = "t = 00:00"; };
+$("fController").onchange = () => { $("fModel").disabled = $("fController").value !== "ai"; };
+let spT; function sendSpeed() { clearTimeout(spT); spT = setTimeout(() => post("/api/speed", {speed: $("fMax").checked ? 0 : +$("fSpeed").value}), 120); }
+$("fSpeed").oninput = () => { $("speedTxt").textContent = $("fSpeed").value; sendSpeed(); };
+$("fMax").onchange = sendSpeed;
+$("fModel").onchange = () => loadTraining($("fModel").value);
+
+/* ------------------------------------------------------------------ data feed */
+function connect() {
+  const es = new EventSource(API + "/api/stream");
+  es.onopen = () => { $("connDot").className = "dot ok"; $("connTxt").textContent = "Backend connected"; };
+  es.onerror = () => { $("connDot").className = "dot bad"; $("connTxt").textContent = "Backend offline — retrying"; };
+  es.onmessage = ev => {
+    const d = JSON.parse(ev.data);
+    if (d.reset) { S.series = []; S.decisions = []; S.snap = S.prev = null; }
+    S.runs = d.runs || S.runs; renderRuns();
+    if (d.series.length) S.series.push(...d.series);
+    if (d.decisions.length) S.decisions.push(...d.decisions);
+    if (d.snapshot && d.snapshot.step !== undefined && (!S.snap || d.snapshot.step !== S.snap.step)) {
+      const now = performance.now(); S.interval = S.curAt ? Math.min(1200, Math.max(40, (now - S.curAt))) : 300;
+      S.prev = S.snap; S.snap = d.snapshot; S.curAt = now; updatePanels(S.snap);
+    }
+    if (d.series.length || d.decisions.length || d.reset) { refreshCharts(); }
+    applyCfg(d.config); applyStatus(d.status, d.error);
+  };
+}
+
+async function init() {
+  try { S.net = await (await fetch(API + "/api/network")).json(); } catch (e) {}
+  try {
+    const m = await (await fetch(API + "/api/models")).json(); S.models = m.models;
+    $("fModel").innerHTML = m.models.map(x => `<option>${x.name}</option>`).join("") || "<option value=''>(none found)</option>";
+    $("fModel").value = m.default; const d = m.defaults;
+    $("fSteps").value = d.max_steps; $("fCars").value = d.n_cars; $("fSeed").value = d.seed; $("fSpeed").value = d.speed; $("speedTxt").textContent = d.speed;
+    if ($("fModel").value) loadTraining($("fModel").value);
+  } catch (e) { applyStatus("idle", "Backend not reachable. Start it with: python -m backend.server"); }
+  applyStatus("idle"); connect();
+}
+init();
+</script>
+</body>
+</html>

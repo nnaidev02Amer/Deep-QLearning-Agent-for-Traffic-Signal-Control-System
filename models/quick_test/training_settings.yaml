@@ -1,0 +1,16 @@
+gui: false
+total_episodes: 1
+max_steps: 300
+n_cars_generated: 50
+green_duration: 10
+yellow_duration: 4
+turn_chance: 0.25
+num_layers: 4
+width_layers: 400
+batch_size: 32
+learning_rate: 0.001
+training_epochs: 1
+memory_size_min: 10
+memory_size_max: 1000
+gamma: 0.75
+sumocfg_file: simulation/sumo_config.sumocfg

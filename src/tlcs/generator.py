@@ -1,11 +1,15 @@
+import random
+
 import numpy as np
 from numpy.typing import NDArray
 
 from tlcs.constants import (
+    CAR_COLORS,
     ROUTES_FILE,
     ROUTES_FILE_HEADER,
     STRAIGHT_ROUTES,
     TURN_ROUTES,
+    VEHICLE_MIX,
 )
 
 
@@ -27,18 +31,27 @@ def _map_to_interval(values: NDArray, new_min: int, new_max: int) -> NDArray:
     return np.interp(values, (old_min, old_max), (new_min, new_max))
 
 
-def _get_car_row(route_id: str, car_i: int, step: int) -> str:
+def _get_car_row(
+    route_id: str,
+    car_i: int,
+    step: int,
+    vtype: str = "standard_car",
+    color: str | None = None,
+) -> str:
     """Build the XML row describing a single vehicle.
 
     Args:
         route_id: Identifier of the route the vehicle will follow.
         car_i: Index of the vehicle in the episode.
         step: Simulation step at which the vehicle departs.
+        vtype: SUMO vehicle type id.
+        color: Optional "r,g,b" body colour (purely visual).
 
     Returns:
         XML snippet representing the vehicle element.
     """
-    return f'    <vehicle id="{route_id}_{car_i}" type="standard_car" route="{route_id}" depart="{step}" departLane="random" departSpeed="10" />'  # noqa: E501
+    color_attr = f' color="{color}"' if color else ""
+    return f'    <vehicle id="{route_id}_{car_i}" type="{vtype}"{color_attr} route="{route_id}" depart="{step}" departLane="random" departSpeed="10" />'  # noqa: E501
 
 
 def generate_routefile(
@@ -69,6 +82,12 @@ def generate_routefile(
     # Round to integer steps -> effective depart times for each car
     depart_steps = np.rint(generated_steps).astype(int)
 
+    # Separate RNG stream for the (purely visual) vehicle type / colour so that departure times
+    # and routes above are unchanged w.r.t. the original generator.
+    visual_rng = random.Random(seed + 7919)
+    mix_types = [t for t, _ in VEHICLE_MIX]
+    mix_weights = [w for _, w in VEHICLE_MIX]
+
     ROUTES_FILE.parent.mkdir(parents=True, exist_ok=True)
 
     with ROUTES_FILE.open("w", encoding="utf-8") as routes_file:
@@ -77,7 +96,11 @@ def generate_routefile(
         for car_i, step in enumerate(depart_steps):
             routes_selected = TURN_ROUTES if rng.random() < turn_chance else STRAIGHT_ROUTES
             route_id = rng.choice(routes_selected)
-            car_row = _get_car_row(route_id=route_id, car_i=car_i, step=step)
+            vtype = visual_rng.choices(mix_types, weights=mix_weights)[0]
+            color = None if vtype == "bus" else visual_rng.choice(CAR_COLORS)
+            car_row = _get_car_row(
+                route_id=route_id, car_i=car_i, step=step, vtype=vtype, color=color
+            )
 
             print(car_row, file=routes_file)
 

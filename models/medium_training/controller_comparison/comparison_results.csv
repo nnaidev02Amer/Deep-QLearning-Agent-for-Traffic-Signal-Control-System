@@ -1,0 +1,3 @@
+controller,simulation_steps,average_queue,maximum_queue,total_queue_vehicle_steps
+AI Controller,600,13.12,30,7874
+Fixed-Time Controller,600,2.69,14,1616

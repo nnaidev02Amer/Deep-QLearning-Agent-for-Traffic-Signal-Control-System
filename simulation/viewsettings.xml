@@ -1,0 +1,31 @@
+<viewsettings>
+    <scheme name="TLCS Professional">
+        <opengl antialiase="1" dither="0"/>
+        <background backgroundColor="70,125,70" showGrid="0" gridXSize="100.00" gridYSize="100.00"/>
+        <edges laneEdgeMode="0" scaleMode="0" laneShowBorders="1" showBikeMarkings="0" showLinkDecals="1"
+               showLinkRules="0" showRails="0" hideConnectors="0" widthExaggeration="1.00" minSize="0.00"
+               showDirection="0" edgeName_show="0" internalEdgeName_show="0" cwaEdgeName_show="0"
+               streetName_show="0">
+            <colorScheme name="uniform">
+                <entry color="58,61,66" name="road"/>
+                <entry color="176,176,170" name="sidewalk"/>
+                <entry color="192,66,44" name="bike lane"/>
+                <entry color="0,0,0,0" name="green verge"/>
+            </colorScheme>
+        </edges>
+        <vehicles vehicle_showBlinker="1" vehicle_showBrakeLights="1" vehicle_showFrontBlinker="0"
+                  vehicle_minSize="1.00" vehicle_exaggeration="1.00" vehicleQuality="2" showBlinker="1"
+                  vehicleName_show="0" vehicleValue_show="0">
+        </vehicles>
+        <junctions junctionMode="0" drawLinkTLIndex="0" drawLinkJunctionIndex="0" drawShape="1"
+                   drawCrossingsAndWalkingareas="1" junctionName_show="0" internalJunctionName_show="0"
+                   tlsPhaseIndex="0" tlsPhaseName="0" showLane2Lane="0">
+            <colorScheme name="uniform">
+                <entry color="58,61,66"/>
+            </colorScheme>
+        </junctions>
+        <additionals show="1" />
+        <pois show="1" />
+        <polys show="1" />
+    </scheme>
+</viewsettings>

@@ -1,6 +1,33 @@
-.vscode/settings.json
-*.pyc
-changes.txt
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Tool caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs / environment / scratch
+*.log
+.env
 debug/
-model/
+changes.txt
 instructions.md
+
+# Local-only backups of earlier file versions (not part of the project)
+_local_backups/
+
+# NOTE: models/ is intentionally tracked (trained_model.pt files are ~2.7 MB each,
+# far below GitHub's 100 MB hard limit and 50 MB warning threshold).
+# SUMO route file regenerated for every episode: see simulation/.gitignore

@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from tlcs.constants import (
     TRAFFIC_LIGHT_ID,
 )
 from tlcs.generator import generate_routefile
+from tlcs.visuals import update_signal_heads
 
 
 @dataclass
@@ -39,6 +41,7 @@ class Environment:
         turn_chance: float,
         sumocfg_file: Path,
         gui: bool,
+        step_callback: "Callable[[Environment], None] | None" = None,
     ) -> None:
         """Initialize the environment.
 
@@ -50,6 +53,8 @@ class Environment:
             turn_chance: Probability for each car to turn instead of going straight.
             sumocfg_file: Path to the SUMO configuration file.
             gui: Whether to use the SUMO GUI binary.
+            step_callback: Optional hook called after every simulation step (used by the live
+                dashboard backend). It must not call traci.simulationStep().
         """
         self.n_cars_generated = n_cars_generated
         self.max_steps = max_steps
@@ -58,8 +63,10 @@ class Environment:
         self.turn_chance = turn_chance
         self.sumocfg_file = sumocfg_file
         self.gui = gui
+        self.step_callback = step_callback
 
         self.step = 0
+        self._last_signal_state: list[str | None] = [None]
 
     def build_sumo_cmd(self) -> list[str]:
         """Build the SUMO command line based on configuration settings.
@@ -73,7 +80,7 @@ class Environment:
             msg = f"SUMO config not found at '{self.sumocfg_file}'"
             raise FileNotFoundError(msg)
 
-        return [
+        cmd = [
             sumo_binary,
             "-c",
             str(self.sumocfg_file),
@@ -82,11 +89,16 @@ class Environment:
             "--waiting-time-memory",
             str(self.max_steps),
         ]
+        if self.gui:
+            # slow the GUI down so the animation is watchable; headless runs stay fast
+            cmd += ["--delay", "200"]
+        return cmd
 
     def activate(self) -> None:
         """Start the SUMO simulation."""
         sumo_cmd = self.build_sumo_cmd()
         traci.start(sumo_cmd)
+        self._last_signal_state[0] = None
 
     def deactivate(self) -> None:
         """Stop the SUMO simulation."""
@@ -217,6 +229,10 @@ class Environment:
         for _ in range(steps_todo):
             traci.simulationStep()
             self.step += 1
+            if self.gui:
+                update_signal_heads(self._last_signal_state)
+            if self.step_callback is not None:
+                self.step_callback(self)
             queue_length = self.get_queue_length()
             stats.append(EnvStats(queue_length=queue_length))
 

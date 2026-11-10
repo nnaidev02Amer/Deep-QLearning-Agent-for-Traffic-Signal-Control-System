@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Binary assets (never apply line-ending conversion)
+*.pt binary
+*.png binary

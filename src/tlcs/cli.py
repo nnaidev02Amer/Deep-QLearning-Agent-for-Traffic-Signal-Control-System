@@ -5,7 +5,8 @@ import typer
 
 from tlcs.constants import (
     DEFAULT_MODEL_PATH,
-    DEFAULT_SETTINGS_PATH,
+    DEFAULT_TESTING_CONFIG_PATH,
+    DEFAULT_TRAINING_CONFIG_PATH,
     DEFAULT_TEST_FOLDER,
     TESTING_SETTINGS_FILE,
     TRAINING_SETTINGS_FILE,
@@ -89,7 +90,7 @@ def cmd_train(
             exists=True,
             help="Path to the YAML file containing training parameters.",
         ),
-    ] = DEFAULT_SETTINGS_PATH / TRAINING_SETTINGS_FILE,
+    ] = DEFAULT_TRAINING_CONFIG_PATH / TRAINING_SETTINGS_FILE,
     out_path: Annotated[
         Path,
         typer.Option(
@@ -115,7 +116,7 @@ def cmd_test(
             exists=True,
             help="Path to the YAML file containing testing parameters.",
         ),
-    ] = DEFAULT_SETTINGS_PATH / TESTING_SETTINGS_FILE,
+    ] = DEFAULT_TESTING_CONFIG_PATH / TESTING_SETTINGS_FILE,
     model_path: Annotated[
         Path,
         typer.Option(

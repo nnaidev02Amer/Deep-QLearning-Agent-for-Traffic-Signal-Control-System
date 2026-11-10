@@ -1,206 +1,207 @@
 # Deep Q-Learning Agent for Traffic Signal Control
 
-> **Note:** this project was refactored in November 2025 to improve clarity and modernize the tooling. The previous version is available at [this commit](https://github.com/AndreaVidali/Deep-QLearning-Agent-for-Traffic-Signal-Control/tree/8ee45192c0ef6b3d43dd660505a38b5030b79be7).
+A PyTorch Deep Q-Learning (DQN) agent that learns to control a single 4-way signalised intersection simulated in
+**SUMO**, plus a live web dashboard that runs the trained agent on the real SUMO simulation and streams vehicles,
+signal state and KPIs to the browser.
 
-A PyTorch-based Deep Q-Learning agent that learns to operate a single 4-way intersection in **SUMO**. The repo bundles a configurable training pipeline, a small CLI, and plotting utilities so you can focus on experimenting.
+> Based on [AndreaVidali/Deep-QLearning-Agent-for-Traffic-Signal-Control](https://github.com/AndreaVidali/Deep-QLearning-Agent-for-Traffic-Signal-Control)
+> (MIT). See [Attribution](#license-and-attribution).
 
-- **Agent**: epsilon-greedy DQN with experience replay and a configurable fully connected network.
-- **Environment**: fixed SUMO intersection; state is 80 binary cells from discretized incoming lanes; 4 traffic-signal actions.
-- **Outputs**: trained model, copied settings, and plots for rewards, delay, and queue lengths.
+## Features
+
+- **DQN agent**: epsilon-greedy policy, experience replay, configurable fully connected network (`src/tlcs`).
+- **SUMO environment** driven through TraCI: state = 80 binary cells from discretised incoming lanes, 4 signal actions.
+- **CLI** (`tlcs train` / `tlcs test`) that writes the trained model, a copy of the settings and reward / delay /
+  queue plots.
+- **Live dashboard** (Flask backend + single-page frontend, Server-Sent Events): start / pause / resume / stop / reset,
+  simulation speed, controller, model, seed and episode size. A *fixed-cycle* controller is available as a comparison
+  baseline only.
+- **Evaluation script** comparing the trained agent with a fixed-time controller (`evaluation/compare_controllers.py`).
+- **Cosmetic SUMO visuals** (`simulation/build_visuals.py`) that do not alter the road network, lane ids or phases.
+- Pre-trained models included in `models/` (`medium_training`, `quick_test`).
+
+## Technology stack
+
+Python 3.13 · PyTorch · SUMO + TraCI · Flask · Typer · Pydantic · NumPy · Matplotlib · PyYAML ·
+[uv](https://docs.astral.sh/uv/) for dependency management · plain HTML/CSS/JS frontend.
+
+## Project structure
+
+```
+.
+├── backend/                 Flask API + SSE stream for the dashboard
+│   └── server.py
+├── frontend/                Dashboard (single-page app served by the backend)
+│   └── index.html
+├── simulation/              SUMO assets
+│   ├── environment.net.xml  road network (do not edit: lane ids/phases define the DQN state)
+│   ├── sumo_config.sumocfg  SUMO configuration
+│   ├── visuals.add.xml, viewsettings.xml   cosmetic decor (generated)
+│   └── build_visuals.py     regenerates the cosmetic files
+├── src/tlcs/                Core Python package (installed as `tlcs`)
+│   ├── agent.py, model.py, memory.py   DQN agent, network, replay buffer
+│   ├── env.py, generator.py, episode.py SUMO/TraCI environment, route generation
+│   ├── main.py, cli.py, plots.py        training / testing orchestration, CLI, plots
+│   └── constants.py, settings.py, visuals.py, logger.py
+├── training/                Training configs (training_settings.yaml, medium_training.yaml, quick_test.yaml)
+├── evaluation/              Test configs + compare_controllers.py
+├── models/                  Trained models and their plots / test outputs (tracked in Git)
+├── tests/                   Smoke tests
+├── docs/                    Documentation and images
+├── pyproject.toml, uv.lock  Project metadata and locked dependencies
+└── LICENSE
+```
+
+All commands below are run **from the project root**; configuration paths (e.g. `simulation/sumo_config.sumocfg`) are
+relative to it.
 
 ## Prerequisites
 
-- [uv](https://astral.sh/uv) installed.
-- Python 3.13 (see `pyproject.toml`; you can manage Python versions directly via [uv](https://astral.sh/uv), which can download it for you).
-- SUMO installed and available via `sumo` / `sumo-gui` on your PATH. To do so, the environment variable `SUMO_HOME` must be set. For specific instructions, check out the [official installation page](https://sumo.dlr.de/docs/Installing/).
-- GPU is optional; the default configuration trains on CPU.
+| Requirement | Notes |
+|---|---|
+| Windows 10/11 + PowerShell | |
+| [uv](https://docs.astral.sh/uv/) | Installs Python 3.13 and the dependencies |
+| Python 3.13 | `pyproject.toml` requires `>=3.13,<3.14`; uv can download it |
+| [SUMO](https://sumo.dlr.de/docs/Installing/) | `sumo` / `sumo-gui` available and `SUMO_HOME` set |
+| GPU | Optional - training runs on CPU by default |
 
-> **Note:** as of November 2025, macOS Tahoe and SUMO-GUI have an issue that can crash the SUMO GUI. In particular, the bug lies with the XQuartz library. See:
->
-> - https://github.com/eclipse-sumo/sumo/issues/17272
-> - https://github.com/XQuartz/XQuartz/issues/446
-> - https://github.com/XQuartz/XQuartz/issues/438#issuecomment-3350746279
+## Installation (Windows PowerShell)
 
-## Getting started
+```powershell
+git clone https://github.com/nnaidev02Amer/Deep-QLearning-Agent-for-Traffic-Signal-Control-System.git
+cd Deep-QLearning-Agent-for-Traffic-Signal-Control-System
 
-Clone the repo. Then from the project root, install the dependencies:
-
-```bash
-uv sync
+uv sync                         # creates .venv and installs everything
+.\.venv\Scripts\Activate.ps1    # activate the environment
+tlcs --help                     # verify the CLI is installed
 ```
 
-Activate the virtual environment:
+If script execution is blocked, run once: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+Without activating, prefix commands with `uv run` (for example `uv run tlcs --help`).
 
-```bash
-source .venv/bin/activate   # on Windows: .venv\Scripts\activate
+## SUMO setup and environment configuration
+
+1. Install SUMO from <https://sumo.dlr.de/docs/Installing/>.
+2. Set `SUMO_HOME` to the SUMO install folder and make sure its `bin` folder is on `PATH`.
+
+   ```powershell
+   # current session only (adjust the path to your installation)
+   $env:SUMO_HOME = "C:\Program Files (x86)\SUMO"
+   $env:Path += ";$env:SUMO_HOME\bin"
+
+   # persist for future sessions
+   [Environment]::SetEnvironmentVariable("SUMO_HOME", "C:\Program Files (x86)\SUMO", "User")
+   ```
+
+3. Verify:
+
+   ```powershell
+   echo $env:SUMO_HOME
+   sumo --version
+   ```
+
+Restart PowerShell after changing user-level environment variables.
+
+## Run the dashboard
+
+```powershell
+python -m backend.server
 ```
 
-To check if the installation was successful, verify that the CLI is available:
+Then open <http://127.0.0.1:5000>.
 
-```bash
-tlcs --help
+Usage:
+
+- The page loads with the default trained model `medium_training`; pick another model, controller (*AI* or the
+  *fixed-cycle* baseline), seed, episode length, traffic volume and speed.
+- **Start** runs the model on the real SUMO simulation; **Pause / Resume / Stop / Reset** control the run.
+- Vehicles, signal phase and KPIs (queue length, waiting time, reward, speed) stream live; finished runs are listed in
+  the *runs* table.
+- Optional: enable the native SUMO-GUI window from the controls.
+
+Backend API (used by the dashboard): `/api/health`, `/api/models`, `/api/status`, `/api/network`, `/api/start`,
+`/api/stop`, `/api/pause`, `/api/resume`, `/api/speed`, `/api/reset`, `/api/history`, `/api/runs`,
+`/api/training/<model>`, `/api/stream`.
+
+## Training and evaluation
+
+Settings are YAML files validated at runtime. Defaults: `training/training_settings.yaml` and
+`evaluation/testing_settings.yaml`. Both commands ask before overwriting an existing folder.
+
+```powershell
+# Train (default: training/training_settings.yaml -> writes to models/)
+tlcs train --out-path models/run-01
+
+# Train with another config
+tlcs train --settings-file training/quick_test.yaml --out-path models/my_quick_run
+
+# Test a trained model (results go to models/<run>/<test-name>/)
+tlcs test --model-path models/run-01 --test-name my_test
+
+# Headless, shorter test using a ready-made config
+tlcs test --settings-file evaluation/final_check.yaml --model-path models/medium_training --test-name check
+
+# Compare the trained agent with a fixed-time controller
+# (reads evaluation/final_check.yaml, uses models/medium_training,
+#  writes models/medium_training/controller_comparison/comparison_results.csv)
+python evaluation/compare_controllers.py
 ```
 
-When you are finished, deactivate the virtual environment:
+Note: the default `evaluation/testing_settings.yaml` sets `gui: true` and 5400 steps, so `tlcs test` without
+`--settings-file` opens the SUMO-GUI and takes a while. Use `gui: false` for headless runs.
 
-```bash
-deactivate
+Each training run writes `trained_model.pt`, `training_settings.yaml`, `plot_reward.png`, `plot_delay.png`,
+`plot_queue.png` and matching `*_data.txt` files. Test runs write reward/queue plots and data in a subfolder.
+The dashboard lists a folder in `models/` as a model when it contains both `trained_model.pt` and
+`training_settings.yaml`.
+
+### Key settings
+
+`training_settings.yaml`: `gui`, `total_episodes`, `max_steps`, `n_cars_generated`, `green_duration`,
+`yellow_duration`, `turn_chance`, `num_layers`, `width_layers`, `batch_size`, `learning_rate`, `training_epochs`,
+`memory_size_min`, `memory_size_max`, `gamma`, `sumocfg_file`.
+`testing_settings.yaml` mirrors the simulation settings and adds `episode_seed` for reproducible test episodes.
+
+## Methodology (short)
+
+- **State**: 8 lane groups x 10 distance buckets = 80 binary cells (1 if a vehicle occupies the cell).
+- **Actions**: 4 green phases (NS straight/right, NS left, EW straight/right, EW left); yellow inserted automatically.
+- **Reward**: decrease in cumulative waiting time, `previous_total_wait - current_total_wait`.
+- **Learning**: epsilon decays linearly from 1.0 to 0 over training, Q-targets `r + gamma * max Q(s', a')`,
+  experience replay, MSE loss, Adam optimiser.
+- **Traffic**: routes generated per episode from a Weibull departure distribution; seeds make runs reproducible.
+
+<p align="center"><img src="docs/images/env.png" width="420" alt="Intersection layout"/></p>
+<p align="center"><img src="docs/images/fig_state_model.png" width="520" alt="State representation"/></p>
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
 ```
 
-Alternatively, if you prefer not to activate the environment explicitly, you can run commands via uv:
+The smoke tests check the folder layout, config paths, settings validation, loading of the trained model and the
+backend endpoints (they do not start a SUMO simulation).
 
-```bash
-uv run tlcs --help
-```
+## Troubleshooting
 
-## Train and test
+| Problem | Fix |
+|---|---|
+| `ModuleNotFoundError: No module named 'backend'` / `'tlcs'` | Run from the project root with the virtual environment activated (`.\.venv\Scripts\Activate.ps1`) after `uv sync`. |
+| `'tlcs' is not recognized` | Activate the environment or use `uv run tlcs ...`. |
+| `sumo` not recognised / `SUMO_HOME` not set / `traci` cannot start SUMO | Install SUMO, set `SUMO_HOME`, add `%SUMO_HOME%\bin` to `PATH`, restart PowerShell. |
+| `SUMO config not found at ...` | You are not in the project root, or `sumocfg_file` in the YAML is wrong (should be `simulation/sumo_config.sumocfg`). |
+| Port 5000 already in use / dashboard shows old behaviour | Another server is still running. Find it with `netstat -ano \| findstr :5000`, stop it (`Stop-Process -Id <PID>`), start the server again. |
+| `no trained model found in models/` | Train one with `tlcs train --out-path models/<name>`, or restore `models/`. |
+| `tlcs test` opens SUMO-GUI for a long time | The default test config uses `gui: true`; pass `--settings-file evaluation/final_check.yaml` for a short headless test. |
+| `Activate.ps1 cannot be loaded` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
+| Python version error during `uv sync` | The project needs Python 3.13; `uv python install 3.13`. |
 
-Training and testing read YAML configuration from `settings/`. Both commands prompt before overwriting existing output folders.
+## License and attribution
 
-- **Train** (defaults to `settings/training_settings.yaml`, writes to `model/`):
+Released under the MIT License - see [LICENSE](LICENSE).
 
-  ```bash
-  tlcs train
-  # or choose a custom run folder
-  tlcs train --out-path model/run-01
-  ```
-
-- **Test** a trained run (defaults to `settings/testing_settings.yaml`, writes to `model/<run>/test/`):
-
-  ```bash
-  tlcs test --model-path model/run-01 --test-name foo
-  ```
-
-Discover all options with:
-
-```bash
-tlcs train --help
-tlcs test --help
-```
-
-## The settings
-
-Configs live in `settings/` and are validated at runtime.
-
-`training_settings.yaml`
-
-- `gui`: run SUMO with (`true`) or without (`false`) the GUI.
-- `total_episodes`, `max_steps`, `n_cars_generated`: episode count, length, and traffic volume.
-- `green_duration`, `yellow_duration`: phase durations in seconds.
-- `turn_chance`: probability that a vehicle turns instead of going straight.
-- `num_layers`, `width_layers`: hidden layer count and width for the neural network.
-- `batch_size`, `learning_rate`, `training_epochs`: replay batch size, optimizer LR, and training passes per episode.
-- `memory_size_min`, `memory_size_max`: replay buffer warmup and capacity.
-- `gamma`: discount factor.
-- `sumocfg_file`: SUMO config path (defaults to `intersection/sumo_config.sumocfg`).
-
-`testing_settings.yaml`
-
-- Mirrors the simulation settings (`gui`, `max_steps`, `n_cars_generated`, `green_duration`, `yellow_duration`, `turn_chance`, `gamma`, `sumocfg_file`) plus:
-- `episode_seed`: deterministic route generation for a reproducible test episode.
-
-## What gets saved
-
-Each training run writes to the chosen output training folder:
-
-- `trained_model.pt`: serialized PyTorch model.
-- `training_settings.yaml`: copy of the settings used.
-- `plot_reward.png`, `plot_delay.png`, `plot_queue.png` and matching `*_data.txt` files.
-- Testing outputs are saved within the training folder in a dedicated testing subfolder with reward and queue plots plus data.
-
-## Project layout
-
-- `src/tlcs/cli.py`: CLI exposing `tlcs train` and `tlcs test`.
-- `src/tlcs/main.py`: orchestrates training/testing loops and stats aggregation.
-- `src/tlcs/agent.py`, `model.py`, `memory.py`: epsilon-greedy policy, MLP, and replay buffer.
-- `src/tlcs/env.py`: SUMO wrapper (state extraction, reward, action execution).
-- `src/tlcs/generator.py`: per-episode route generation.
-- `src/tlcs/plots.py`: saves plots plus raw data.
-- `intersection/`: SUMO assets (`environment.net.xml`, `sumo_config.sumocfg`, generated `episode_routes.rou.xml`).
-- `settings/`: YAML configs for training and testing.
-
-## Methodology
-
-<p align="center">
-  <img src="media/env.png" width="420" alt="Intersection layout"/>
-</p>
-<p align="center">
-  <em>Intersection used in the experiments.</em>
-</p>
-
-### Scenario and state
-
-- Single 4-way junction; each arm has four incoming lanes over 750 m.
-- Incoming lanes are grouped by movement (left vs. straight/right), creating **8 lane groups**.
-- Each group is discretized into **10 distance buckets** (closer to the light -> higher bucket index) for **80 binary cells** total.
-- State vector: length-80 array with `1` if at least one vehicle occupies a cell, else `0`.
-
-<p align="center">
-  <img src="media/fig_state_model.png" width="520" alt="State representation"/>
-</p>
-<p align="center">
-  <em>State encoding for one arm.</em>
-</p>
-
-### Actions and signals
-
-Four fixed green phases (yellow inserted automatically on phase changes):
-
-1. North-South straight/right
-2. North-South left
-3. East-West straight/right
-4. East-West left
-
-`green_duration` and `yellow_duration` control how long each phase lasts.
-
-### Reward
-
-Reward is the **change in cumulative waiting time** on incoming edges:
-
-```
-reward = previous_total_wait - current_total_wait
-```
-
-Reducing total wait yields positive reward.
-
-### Traffic generation
-
-- One route file per episode generated on the fly.
-- Departure times follow a Weibull distribution scaled to `[0, max_steps]`.
-- `turn_chance` controls whether a vehicle draws from turning routes versus straight routes.
-- Seeds (episode index for training; `episode_seed` for testing) make runs reproducible.
-
-### Policy and learning loop
-
-- Epsilon-greedy exploration: epsilon decays linearly from 1.0 to 0 over all training episodes.
-- Q-targets follow `r + gamma * max_a' Q(next_state, a')`.
-- Experience replay with warmup (`memory_size_min`) and bounded buffer (`memory_size_max`).
-- Neural network architecture configurable via `num_layers` and `width_layers`; trained with MSE loss and Adam.
-
-For each episode:
-
-1. Generate routes.
-2. Run SUMO until `max_steps`.
-3. Collect transitions.
-4. Push to replay.
-5. run `training_epochs` replay batches.
-6. Log/plot cumulative negative reward, cumulative delay, and average queue length.
-
-## Tips
-
-- Prefer headless mode (`gui: false`) for training; enable the GUI only when debugging a run or for the testing phase.
-- If an output directory already exists, the CLI asks before overwriting it.
-
-## License
-
-MIT - see `LICENSE`.
-
-## Notes
-
-Hi 👋 my name is Andrea, the maintainer of this project.
-
-If you encounter a bug or need more information about this project, please open an issue.
-
-If this repo helped you and you’d like to say thanks, consider buying me a coffee:
-
-<a href="https://www.buymeacoffee.com/andreavidali" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/default-orange.png" alt="Buy Me A Coffee" height="41" width="174"></a>
+This project is derived from
+[Deep-QLearning-Agent-for-Traffic-Signal-Control](https://github.com/AndreaVidali/Deep-QLearning-Agent-for-Traffic-Signal-Control)
+by Andrea Vidali (MIT). The dashboard, backend API, vehicle-mix / SUMO visual additions, evaluation script and the folder
+reorganisation are local additions on top of that work.

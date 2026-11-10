@@ -1,0 +1,9 @@
+gui: true
+max_steps: 300
+n_cars_generated: 50
+green_duration: 10
+yellow_duration: 4
+turn_chance: 0.25
+episode_seed: 10000
+gamma: 0.75
+sumocfg_file: simulation/sumo_config.sumocfg

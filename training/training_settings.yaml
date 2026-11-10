@@ -22,4 +22,4 @@ memory_size_max: 50000
 gamma: 0.75
 
 # paths
-sumocfg_file: intersection/sumo_config.sumocfg
+sumocfg_file: simulation/sumo_config.sumocfg
